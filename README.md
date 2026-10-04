@@ -1,13 +1,13 @@
 # Agentic Data Migration Planner & Reconciliation Workbench
 
-## 🚀 What is this project?
+##  What is this project?
 This application is an intelligent assistant designed to help businesses move their data from old systems (like a legacy CRM) into new, modern systems without losing or breaking information along the way.
 
 Data migrations are usually tedious, highly technical, and prone to error. This application solves that problem by acting as an "Agentic Planner". 
 
 Instead of engineers writing hundreds of manual data mapping rules by hand, our AI Agent analyzes the old system, analyzes the new system, and automatically figures out exactly how the data should be moved. 
 
-## ✨ Key Features for Business & Technical Teams
+##  Key Features for Business & Technical Teams
 
 1. **AI-Powered Mapping Strategy**
    - The AI automatically proposes how fields from your old database connect to the new database (e.g., figuring out that a single `full_name` column should be intelligently split into `first_name` and `last_name`).
@@ -25,7 +25,7 @@ Instead of engineers writing hundreds of manual data mapping rules by hand, our 
 4. **One-Click Rollbacks**
    - If something looks wrong after a migration is finished, the user can click "Rollback" to instantly undo the entire migration, reverting the target database back to its exact previous state.
 
-## 🛠️ How to Run the Application
+##  How to Run the Application
 
 This is a complete full-stack web application powered by **Python, FastAPI, SQLite, and Google's Gemini AI**.
 
