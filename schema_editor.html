@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Schema workspace | Migration Workbench</title>
+<style>
+:root{font:16px/1.55 system-ui,sans-serif;color:#172238;background:#f2f5f9;--ink:#172238;--muted:#475871;--accent:#15509c;--line:#ccd6e4}
+*{box-sizing:border-box}body{margin:0}header{background:#16253b;color:white;padding:1.05rem max(1rem,calc((100% - 72rem)/2));display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}header a{color:#cce5ff}main{max-width:74rem;margin:auto;padding:1.3rem 1rem 3rem}h1,h2,h3,p{margin-block:0 .6rem}h1{font-size:clamp(1.8rem,5vw,2.7rem);line-height:1.15}h2{font-size:1.23rem}h3{font-size:1rem}p,.muted{color:var(--muted)}.intro{margin-bottom:1rem}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.card{background:white;border:1px solid var(--line);padding:clamp(.85rem,2.5vw,1.25rem);border-radius:12px;margin-bottom:1rem}label{font-weight:600;display:block}textarea{width:100%;font: .92rem/1.55 ui-monospace,monospace;margin-block:.25rem .6rem;padding:.75rem;border-radius:7px;border:1px solid #8294af;resize:vertical;background:#fbfdff;color:var(--ink)}button,input[type=file]{min-height:44px;max-width:100%}button{border:1px solid var(--accent);background:white;color:#103f7c;padding:.55rem .85rem;border-radius:7px;font:inherit;font-weight:650;cursor:pointer}button.primary{background:var(--accent);color:white}button:disabled{opacity:.48;cursor:not-allowed}button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #c15a00;outline-offset:3px}.actions{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}.consent{display:flex;gap:.52rem;align-items:flex-start;margin:.8rem 0}.consent input{width:19px;height:19px;flex:none}.result-head{display:flex;gap:.7rem;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}#status{margin:.6rem 0 0}#status[data-error=true]{color:#9e2422;font-weight:650}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{border-bottom:1px solid var(--line);padding:.65rem .4rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}th:first-child,th:nth-child(2){width:20%}th:nth-child(3){width:15%}pre,li,p{overflow-wrap:anywhere}pre{white-space:pre-wrap;background:#f2f5f9;padding:.6rem}details{margin:.5rem 0}summary{cursor:pointer;color:#103f7c}#results{border-top:4px solid var(--accent)}[hidden]{display:none!important}@media(max-width:720px){.grid{grid-template-columns:1fr}table{min-width:550px}}
+</style>
+</head>
+<body>
+<header><strong>Migration Workbench</strong><a href="/">Open the separate sample demo</a></header>
+<main>
+<section class="intro"><h1>Schema workspace</h1><p>Bring your source schema, review the suggested destination, then generate a migration plan. No database credentials or data rows are needed.</p>
+<details><summary>Supported JSON schema format</summary><p>One object with a <code>properties</code> map and optional <code>required</code> list. Each field has a <code>type</code>: string, integer, number or boolean. String fields may also have an email, date, date-time, uuid or uri format. Nested objects and arrays are not supported.</p></details>
+</section>
+<div class="grid">
+<section class="card" aria-labelledby="source-heading">
+<h2 id="source-heading">1. Source schema</h2>
+<p id="source-help">Paste a schema or open a JSON file from your device.</p>
+<label for="source-file">Open source JSON</label><input id="source-file" type="file" accept=".json,application/json">
+<label for="source">Source JSON</label><textarea id="source" rows="12" spellcheck="false" aria-describedby="source-help"></textarea>
+<div class="actions"><button id="suggest" type="button">Suggest target schema</button></div>
+</section>
+<section class="card" aria-labelledby="target-heading">
+<h2 id="target-heading">2. Target schema</h2>
+<p id="target-help">The suggestion standardizes field names and preserves types. Edit it to match your destination, or paste your own.</p>
+<label for="target-file">Open target JSON</label><input id="target-file" type="file" accept=".json,application/json">
+<label for="target">Target JSON</label><textarea id="target" rows="12" spellcheck="false" aria-describedby="target-help"></textarea>
+</section>
+</div>
+<section class="card" aria-labelledby="plan-heading">
+<h2 id="plan-heading">3. Generate an AI migration plan</h2>
+<p>Gemini receives the field names, types, formats and required fields you entered. Remove confidential names before continuing. This workspace proposes mappings only; it never connects to or modifies a database.</p>
+<label class="consent"><input id="consent" type="checkbox">I have permission to send these two schemas to Gemini.</label>
+<button id="generate" class="primary" type="button">Generate draft plan</button>
+<p id="status" role="status" aria-live="polite"></p>
+</section>
+<section id="results" class="card" aria-labelledby="result-heading" hidden>
+<div class="result-head"><div><h2 id="result-heading">Draft migration plan</h2><p>Review all proposed mappings before using them.</p></div><button id="download" type="button">Download plan JSON</button></div>
+<p id="summary"></p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Proposed field mappings"><table><thead><tr><th scope="col">Source</th><th scope="col">Target</th><th scope="col">Confidence</th><th scope="col">Transformation and rationale</th></tr></thead><tbody id="mappings"></tbody></table></div>
+<div id="findings"></div>
+</section>
+</main>
+<script>
+"use strict";
+const get = id => document.getElementById(id);
+const source = get("source"), target = get("target"), consent = get("consent");
+const suggest = get("suggest"), generate = get("generate"), status = get("status");
+const result = get("results");
+let draft = null, busy = false;
+const LIMIT = 65536;
+function announce(message, error=false) {
+  status.textContent = message;
+  status.dataset.error = String(error);
+}
+function invalidate() {
+  const wasDraft = !!draft;
+  draft = null;
+  result.hidden = true;
+  consent.checked = false;
+  if (wasDraft) announce("Schema changed. Generate a new draft to see updated mappings.");
+}
+function locked(value) {
+  busy = value;
+  for (const el of [suggest, generate, source, target, consent, get("source-file"), get("target-file")]) el.disabled = value;
+}
+function parse(editor, name) {
+  if (!editor.value.trim()) throw new Error("Enter the " + name + " schema first.");
+  if (new TextEncoder().encode(editor.value).length > LIMIT) throw new Error("The " + name + " schema exceeds 64 KiB.");
+  try { return JSON.parse(editor.value); }
+  catch { throw new Error("The " + name + " schema is not valid JSON."); }
+}
+async function call(endpoint, payload) {
+  const res = await fetch("/api/workspace/" + endpoint, {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)
+  });
+  let data;
+  try { data = await res.json(); }
+  catch { throw new Error("The server returned no usable response (HTTP " + res.status + ")."); }
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Unable to finish (HTTP " + res.status + ").");
+  return data;
+}
+for (const editor of [source, target]) {
+  editor.addEventListener("input", invalidate);
+  get(editor.id + "-file").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file || busy) return;
+    if (file.size > LIMIT) return announce("JSON files must be 64 KiB or smaller.",true);
+    locked(true);
+    try { editor.value = await file.text(); invalidate(); announce("File opened. Review the schema before generating."); }
+    catch { announce("Could not open the selected file.",true); }
+    finally { locked(false); }
+  });
+}
+suggest.addEventListener("click", async () => {
+  if (busy) return;
+  if (target.value.trim() && !window.confirm("Replace the current target schema with a new suggestion?")) return;
+  locked(true);
+  try {
+    const proposed = await call("suggest-target",{source:parse(source,"source")});
+    target.value = JSON.stringify(proposed,null,2);
+    invalidate();
+    announce("Target suggested. Review or edit it before generating the plan.");
+  } catch (error) { announce(error.message,true); }
+  finally { locked(false); }
+});
+function list(title, values) {
+  if (!values?.length) return;
+  const heading = document.createElement("h3"), ul = document.createElement("ul");
+  heading.textContent = title;
+  for (const value of values) {
+    const li = document.createElement("li");
+    li.textContent = value;
+    ul.append(li);
+  }
+  get("findings").append(heading,ul);
+}
+function render(data) {
+  const plan = data.plan, body = get("mappings");
+  get("summary").textContent = plan.summary;
+  body.replaceChildren(); get("findings").replaceChildren();
+  for (const m of plan.mappings) {
+    const tr = body.insertRow();
+    for (const value of [m.source_field,m.target_field,m.confidence,[m.transformation,m.reasoning].filter(Boolean).join(" · ")]) tr.insertCell().textContent = value;
+  }
+  list("Required targets without a mapping",data.unmapped_required);
+  list("Potentially incompatible fields",plan.incompatible_fields);
+  list("Missing target fields flagged by Gemini",plan.missing_target_fields);
+  list("Risks",plan.risks);
+  list("Questions to resolve",plan.clarification_questions);
+  result.hidden = false;
+}
+generate.addEventListener("click", async () => {
+  if (busy) return;
+  if (!consent.checked) { announce("Confirm you have permission to send both schemas to Gemini.",true); consent.focus(); return; }
+  locked(true);
+  draft = null; result.hidden = true;
+  announce("Generating a Gemini draft. This can take more than a minute.");
+  try {
+    draft = await call("generate-plan",{source:parse(source,"source"),target:parse(target,"target"),send_to_gemini:true});
+    render(draft);
+    announce("Draft ready: " + draft.plan.mappings.length + " proposed mappings.");
+  } catch (error) { announce(error.message,true); }
+  finally { locked(false); }
+});
+get("download").addEventListener("click", () => {
+  if (!draft) return;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)],{type:"application/json"}));
+  const a = document.createElement("a"); a.href = url; a.download = "migration-plan.json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+});
+</script>
+</body>
+</html>

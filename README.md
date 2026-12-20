@@ -46,3 +46,28 @@ You will need Python installed on your computer. We recommend using `uv` (a fast
 
 ---
 *Built as a demonstration of advanced Agentic workflows and deterministic data reconciliation.*
+
+## Bring your own schema
+
+Open [the schema workspace](http://127.0.0.1:8000/workspace) on a local run, or append `/workspace` to the protected Vercel Preview URL. The separate dashboard at `/` still uses built-in samples.
+
+1. Paste a source schema or open a JSON file.
+2. Use **Suggest target schema** to normalize column names without changing their types or required status. Edit the suggestion, or open your own target JSON file.
+3. Review both schemas and grant permission to send the metadata to Gemini. Click **Generate draft plan** and review the mappings, risks, and unmapped required fields. Download the draft as JSON if needed.
+
+For example, a source containing two required column definitions (no data rows):
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "CustomerID": {"type": "integer"},
+    "ContactEmail": {"type": "string", "format": "email"}
+  },
+  "required": ["CustomerID", "ContactEmail"]
+}
+```
+
+The workspace supports one flat table per schema, up to 60 fields. Column types are string, integer, number, and boolean. It does not accept SQL DDL, nested records, or data rows. No custom draft is written to the sample database or executable through the sample workflow. Suggestions work without a key; AI drafts require `GEMINI_API_KEY`. On Vercel the new routes are scoped to Preview; keep Vercel Authentication enabled for that environment. A Gemini model override can be set with `GEMINI_SCHEMA_MODEL`.
+
+Run the schema-workspace checks without contacting Gemini: `uv run python -m unittest -v test_schema_workspace`.

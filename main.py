@@ -6,14 +6,17 @@ from sqlalchemy.orm import Session
 from database import get_db, engine
 import models
 import schemas
-import agent
+from dotenv import load_dotenv
+from schema_workspace import router as schema_workspace_router
 import seed
 from datetime import datetime, timezone
 import json
 import uuid
 import os
 
+load_dotenv()
 app = FastAPI(title="Migration Planner API")
+app.include_router(schema_workspace_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -43,6 +46,8 @@ def generate_plan(db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail="GEMINI_API_KEY is missing. Please set it in the .env file.")
         
     try:
+        import agent
+
         agent_plan = agent.generate_migration_plan(
             seed.SOURCE_SCHEMA,
             seed.TARGET_SCHEMA,
