@@ -60,8 +60,13 @@ class PlanRequest(SuggestRequest):
     send_to_gemini: Literal[True]
 
 
+def hosted_outside_preview():
+    hosted = os.getenv("VERCEL") == "1" or bool(os.getenv("VERCEL_ENV") or os.getenv("VERCEL_URL"))
+    return hosted and os.getenv("VERCEL_ENV") != "preview"
+
+
 def protected_workspace():
-    if os.getenv("VERCEL") == "1" and os.getenv("VERCEL_ENV") != "preview":
+    if hosted_outside_preview():
         raise HTTPException(404, "The schema workspace is only available in Preview.")
 
 

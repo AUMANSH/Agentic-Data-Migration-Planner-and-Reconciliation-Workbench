@@ -79,6 +79,22 @@ class SchemaWorkspaceTest(unittest.TestCase):
         self.assertEqual(self.client.get("/workspace").status_code,404)
         self.assertEqual(self.plan().status_code,404)
 
+    def test_legacy_gemini_route_refuses_production_before_client_creation(self):
+        with patch.dict(os.environ, {"VERCEL":"1","VERCEL_ENV":"production","GEMINI_API_KEY":"test-only"}):
+            with patch("google.genai.Client") as client:
+                response = self.client.post("/api/plan/generate")
+                self.assertEqual(response.status_code,403)
+                client.assert_not_called()
+
+    def test_legacy_gemini_route_with_missing_host_environment_defaults_to_blocked(self):
+        with patch.dict(os.environ, {"VERCEL":"1","VERCEL_ENV":"","GEMINI_API_KEY":"test-only"}):
+            self.assertEqual(self.client.post("/api/plan/generate").status_code,403)
+
+    def test_preview_still_serves_workspace_with_no_key(self):
+        with patch.dict(os.environ, {"VERCEL":"1","VERCEL_ENV":"preview","GEMINI_API_KEY":""}):
+            self.assertEqual(self.client.get("/workspace").status_code,200)
+            self.assertEqual(self.plan().status_code,503)
+
     def test_sdk_call_uses_schema_metadata_only(self):
         with patch("google.genai.Client") as factory:
             gen = factory.return_value.__enter__.return_value.models.generate_content

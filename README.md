@@ -49,7 +49,7 @@ You will need Python installed on your computer. We recommend using `uv` (a fast
 
 ## Bring your own schema
 
-Open [the schema workspace](http://127.0.0.1:8000/workspace) on a local run, or append `/workspace` to the protected Vercel Preview URL. The separate dashboard at `/` still uses built-in samples.
+Open [the schema workspace](http://127.0.0.1:8000/workspace) on a local run, or append `/workspace` to the protected Vercel Preview URL. The separate dashboard at `/` still uses built-in samples. Public deployments cannot call Gemini from either workflow. To generate a plan, use an authenticated Preview or a local run.
 
 1. Paste a source schema or open a JSON file.
 2. Use **Suggest target schema** to normalize column names without changing their types or required status. Edit the suggestion, or open your own target JSON file.

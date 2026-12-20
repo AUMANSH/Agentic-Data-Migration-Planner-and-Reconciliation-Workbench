@@ -7,7 +7,7 @@ from database import get_db, engine
 import models
 import schemas
 from dotenv import load_dotenv
-from schema_workspace import router as schema_workspace_router
+from schema_workspace import hosted_outside_preview, router as schema_workspace_router
 import seed
 from datetime import datetime, timezone
 import json
@@ -42,6 +42,8 @@ def get_schemas():
 
 @app.post("/api/plan/generate")
 def generate_plan(db: Session = Depends(get_db)):
+    if hosted_outside_preview():
+        raise HTTPException(403, "Gemini plan generation is disabled on the public demo. Use the protected Preview or run locally.")
     if not os.environ.get("GEMINI_API_KEY"):
         raise HTTPException(status_code=500, detail="GEMINI_API_KEY is missing. Please set it in the .env file.")
         
